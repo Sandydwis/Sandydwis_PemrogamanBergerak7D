@@ -169,4 +169,15 @@ void main() {
       expect(csv, contains('"10"'));
     });
   });
+
+  test('OCR menawarkan item dan tidak menjadikan total nota sebagai item', () {
+    final draft = parseReceipt(
+      'KOPI KECIL\n09/11/2026\nEs kopi susu 2 x 23.000\nRoti bakar 5.000\nTOTAL Rp51.000',
+    );
+    expect(draft.amount, 51000);
+    expect(draft.items.map((item) => (item.label, item.total)), [
+      ('Es kopi susu', 46000),
+      ('Roti bakar', 5000),
+    ]);
+  });
 }

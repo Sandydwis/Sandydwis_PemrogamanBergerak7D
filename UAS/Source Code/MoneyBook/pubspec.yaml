@@ -1,7 +1,7 @@
 name: moneybook_personal
 description: "MoneyBook Personal - pemasukan, pengeluaran, rekap dan pemindaian nota."
 publish_to: 'none'
-version: 2.0.0+1
+version: 2.3.0+4
 
 environment:
   sdk: ^3.13.5
@@ -9,12 +9,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+  flutter_localizations:
+    sdk: flutter
   intl: ^0.20.3
   sqflite: ^2.4.5
   crypto: ^3.0.7
   uuid: ^4.5.1
   image_picker: ^1.2.4
   google_mlkit_text_recognition: ^0.17.1
+
+  excel: ^4.0.6
+  http: ^1.6.0
+  flutter_secure_storage: ^10.0.0
 
 dev_dependencies:
   flutter_test:
@@ -24,8 +31,12 @@ dev_dependencies:
   sqlite3: ">=2.7.0 <3.0.0"
 
 flutter:
+  assets:
+    - assets/branding/moneybook_logo.png
   uses-material-design: true
   fonts:
     - family: MoneySans
       fonts:
         - asset: assets/fonts/DejaVuSans.ttf
+        - asset: assets/fonts/DejaVuSans-Bold.ttf
+          weight: 700

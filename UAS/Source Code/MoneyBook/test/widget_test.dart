@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:moneybook_personal/app.dart';
+import 'package:moneybook_personal/main.dart' as application;
+import 'package:moneybook_personal/l10n/language.dart';
 import 'package:moneybook_personal/data/ledger_repository.dart';
 import 'package:moneybook_personal/data/receipt_service.dart';
 import 'package:moneybook_personal/domain/ledger.dart';
@@ -49,13 +54,143 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('beranda kosong tanpa bisnis dan navigasi empat tab', (t) async {
+  Future<void> menu(WidgetTester tester, String item) async {
+    await tester.tap(find.byKey(const Key('main-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('menu-$item')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('instalasi baru membuka login dan menyediakan reset kata sandi', (
+    t,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await Language.initialize();
+    await t.pumpWidget(const application.MoneyBookBootstrap());
+    await t.pumpAndSettle();
+    expect(find.text('Masuk'), findsOneWidget);
+    expect(find.text('Lanjut tanpa akun'), findsOneWidget);
+    expect(find.byKey(const Key('main-menu')), findsNothing);
+    await t.tap(find.text('Lupa kata sandi?'));
+    await t.pumpAndSettle();
+    expect(find.text('Kirim tautan reset'), findsOneWidget);
+  });
+
+  testWidgets('bahasa dapat diganti di login dan tersimpan saat dibuka ulang', (
+    t,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await Language.initialize();
+    await t.pumpWidget(const application.MoneyBookBootstrap());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Bahasa'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('English'));
+    await t.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await Language.initialize();
+    await t.pumpWidget(const application.MoneyBookBootstrap());
+    await t.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    await t.tap(find.byTooltip('Language'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bahasa Melayu'));
+    await t.pumpAndSettle();
+    expect(find.text('Log masuk'), findsOneWidget);
+    expect(find.text('Lupa kata laluan?'), findsOneWidget);
+    await t.tap(find.byTooltip('Bahasa'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Bahasa Indonesia'));
+    await t.pumpAndSettle();
+    expect(find.text('Masuk'), findsOneWidget);
+  });
+
+  testWidgets('foto nota dan transaksi dapat dibuka dari kedua arah', (
+    t,
+  ) async {
+    final repo = MemoryLedgerRepository();
+    final image = File('android/app/src/main/res/mipmap-hdpi/ic_launcher.png')
+        .readAsBytesSync();
+    final entry = LedgerEntry(
+      id: 'nota-foto',
+      kind: EntryKind.expense,
+      amount: 42500,
+      category: 'Belanja',
+      merchant: 'Toko Nota',
+      date: DateTime.now(),
+      wallet: LedgerWallet.cash,
+    );
+    await repo.saveWithReceipt(entry, image);
+    await open(t, repo, FakeReceipts());
+    await menu(t, 'receiptBook');
+    await t.tap(find.text('Toko Nota'));
+    await t.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await t.tap(find.text('Lihat transaksi'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lihat foto nota'));
+    await t.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+  });
+
+  testWidgets('beranda putih dengan menu dropdown dan tanpa tab bawah', (
+    t,
+  ) async {
     await open(t, MemoryLedgerRepository(), FakeReceipts());
     expect(find.text('MoneyBook'), findsOneWidget);
     expect(find.text('Bisnis'), findsNothing);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNothing);
+    await menu(t, 'history');
+    expect(find.byKey(const Key('search')), findsOneWidget);
+    expect(find.text('Riwayat transaksi'), findsNothing);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('ikon mata hanya menyembunyikan total saldo', (t) async {
+    final repository = MemoryLedgerRepository();
+    final now = DateTime.now();
+    await repository.save(
+      LedgerEntry(
+        id: 'income',
+        kind: EntryKind.income,
+        amount: 8000000,
+        date: now,
+        category: 'Gaji',
+        wallet: LedgerWallet.bank,
+      ),
+    );
+    await repository.save(
+      LedgerEntry(
+        id: 'expense',
+        kind: EntryKind.expense,
+        amount: 300000,
+        date: now,
+        category: 'Belanja',
+        wallet: LedgerWallet.bank,
+      ),
+    );
+    await open(t, repository, FakeReceipts());
+    final eye = find.byTooltip('Sembunyikan saldo');
+    expect(find.text('Saldo dan dompet'), findsNothing);
+    await t.tap(eye);
+    await t.pumpAndSettle();
+    expect(find.text('••••••'), findsOneWidget);
+    expect(find.text('Rp8.000.000'), findsOneWidget);
+    expect(find.text('Rp300.000'), findsOneWidget);
+    expect(find.text('Rp7.700.000'), findsOneWidget);
+    expect(find.text('−Rp300.000'), findsOneWidget);
+  });
+
   testWidgets('pemasukan tersimpan dan saldo berubah', (t) async {
     final r = MemoryLedgerRepository();
     await open(t, r, FakeReceipts());
@@ -87,11 +222,10 @@ void main() {
         parseReceipt('TOKO CONTOH\n23/10/2026\nTOTAL 42500'),
       );
     await open(t, r, f);
-    await t.tap(find.text('Scan Nota').last);
-    await t.pumpAndSettle();
+    await menu(t, 'scan');
     await t.tap(find.byKey(const Key('scan-camera')));
     await t.pumpAndSettle();
-    expect(find.text('Periksa hasil nota'), findsOneWidget);
+    expect(find.byKey(const Key('amount')), findsOneWidget);
     expect(await r.readAll(), isEmpty);
     await save(t);
     expect((await r.readAll()).single.amount, 42500);
@@ -100,8 +234,7 @@ void main() {
   testWidgets('pembatalan pemilih foto tidak membuat transaksi', (t) async {
     final r = MemoryLedgerRepository();
     await open(t, r, FakeReceipts());
-    await t.tap(find.text('Scan Nota').last);
-    await t.pumpAndSettle();
+    await menu(t, 'scan');
     await t.tap(find.byKey(const Key('scan-gallery')));
     await t.pumpAndSettle();
     expect(await r.readAll(), isEmpty);
@@ -110,17 +243,13 @@ void main() {
   testWidgets('OCR gagal menyediakan coba lagi dan input manual', (t) async {
     final f = FakeReceipts()..fail = true;
     await open(t, MemoryLedgerRepository(), f);
-    await t.tap(find.text('Scan Nota').last);
-    await t.pumpAndSettle();
+    await menu(t, 'scan');
     await t.tap(find.byKey(const Key('scan-camera')));
     await t.pumpAndSettle();
     expect(find.text('Teks belum terbaca.'), findsOneWidget);
     expect(find.text('Coba lagi'), findsOneWidget);
-    await t.scrollUntilVisible(
-      find.text('Catat pengeluaran secara manual'),
-      200,
-    );
-    expect(find.text('Catat pengeluaran secara manual'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Catat manual'), 200);
+    expect(find.text('Catat manual'), findsOneWidget);
   });
   testWidgets('simpan gagal tidak menampilkan sukses', (t) async {
     final r = FailingRepository();
@@ -141,8 +270,7 @@ void main() {
     final f = FakeReceipts()
       ..next = ReceiptCapture(parseReceipt('TOKO\nTOTAL 25000'));
     await open(t, r, f);
-    await t.tap(find.text('Scan Nota').last);
-    await t.pumpAndSettle();
+    await menu(t, 'scan');
     await t.tap(find.byKey(const Key('scan-camera')));
     await t.pumpAndSettle();
     await save(t);
@@ -165,16 +293,15 @@ void main() {
       ),
     );
     await open(t, r, FakeReceipts());
-    await t.tap(find.text('Riwayat').last);
-    await t.pumpAndSettle();
+    await menu(t, 'history');
     await t.tap(find.text('Toko Contoh'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ubah catatan'));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('amount')), '30000');
     await save(t);
     expect(LedgerSummary(await r.readAll()).expense, 30000);
-    await t.tap(find.byTooltip('Pilihan catatan'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Hapus'));
+    await t.tap(find.text('Hapus catatan'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Hapus'));
     await t.pumpAndSettle();
@@ -193,12 +320,11 @@ void main() {
       ),
     );
     await open(t, r, FakeReceipts());
-    await t.tap(find.text('Riwayat').last);
-    await t.pumpAndSettle();
+    await menu(t, 'history');
     await t.enterText(find.byKey(const Key('search')), 'tidakada');
     await t.pumpAndSettle();
     expect(find.text('Toko Contoh'), findsNothing);
-    expect(find.text('0 catatan'), findsOneWidget);
+    expect(find.text('Belum ada catatan yang cocok'), findsOneWidget);
     await t.enterText(find.byKey(const Key('search')), 'contoh');
     await t.pumpAndSettle();
     expect(find.text('Toko Contoh'), findsOneWidget);
@@ -220,8 +346,7 @@ void main() {
       );
       final f = FakeReceipts()..next = ReceiptCapture(d);
       await open(t, r, f);
-      await t.tap(find.text('Scan Nota').last);
-      await t.pumpAndSettle();
+      await menu(t, 'scan');
       await t.tap(find.byKey(const Key('scan-camera')));
       await t.pumpAndSettle();
       await save(t);
@@ -238,24 +363,114 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('amount')), '25000');
     await t.pumpAndSettle();
-    await t.pageBack();
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(find.text('Keluar tanpa menyimpan?'), findsOneWidget);
     await t.tap(find.text('Lanjut isi'));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('amount')), findsOneWidget);
   });
+  testWidgets('simpan anggaran dan hitung sisa dari pengeluaran', (t) async {
+    final repository = MemoryLedgerRepository();
+    await repository.save(
+      LedgerEntry(
+        id: 'expense',
+        kind: EntryKind.expense,
+        amount: 20000,
+        category: 'Belanja',
+        date: DateTime.now(),
+        wallet: LedgerWallet.cash,
+      ),
+    );
+    await open(t, repository, FakeReceipts());
+    await menu(t, 'budget');
+    await t.tap(find.text('Atur anggaran'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('budget-amount')), '100000');
+    await t.tap(find.widgetWithText(FilledButton, 'Simpan'));
+    await t.pumpAndSettle();
+    expect((await repository.readBudgets()).values.single, 100000);
+    expect(find.text('Rp80.000'), findsOneWidget);
+  });
+
+  testWidgets('dompet tunai membuka riwayat yang sudah difilter', (t) async {
+    final repository = MemoryLedgerRepository();
+    for (final wallet in [LedgerWallet.cash, LedgerWallet.bank]) {
+      await repository.save(
+        LedgerEntry(
+          id: wallet.id,
+          kind: EntryKind.expense,
+          amount: 20000,
+          category: 'Belanja',
+          date: DateTime.now(),
+          merchant: 'Toko ${wallet.label}',
+          wallet: wallet,
+        ),
+      );
+    }
+    await open(t, repository, FakeReceipts());
+    await t.tap(find.text('Tunai'));
+    await t.pumpAndSettle();
+    expect(find.text('Toko Tunai'), findsOneWidget);
+    expect(find.text('Toko Rekening bank'), findsNothing);
+  });
+
+  testWidgets('tambah dompet dari tampilan dompet dan buka detailnya', (
+    t,
+  ) async {
+    final repository = MemoryLedgerRepository();
+    await open(t, repository, FakeReceipts());
+    await menu(t, 'wallets');
+    await t.tap(find.text('Tambah dompet'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('wallet-name')), 'Tabungan kuliah');
+    await t.tap(find.text('Simpan dompet'));
+    await t.pumpAndSettle();
+    expect((await repository.readWallets()).last.label, 'Tabungan kuliah');
+    await t.tap(find.text('Tabungan kuliah'));
+    await t.pumpAndSettle();
+    expect(find.text('Saldo tercatat'), findsOneWidget);
+  });
+
+  testWidgets('rekap kategori membuka rincian transaksi periode tersebut', (
+    t,
+  ) async {
+    final repository = MemoryLedgerRepository();
+    await repository.save(
+      LedgerEntry(
+        id: 'coffee',
+        kind: EntryKind.expense,
+        amount: 28000,
+        category: 'Makan & Minum',
+        date: DateTime.now(),
+        merchant: 'Kopi Kecil',
+      ),
+    );
+    await open(t, repository, FakeReceipts());
+    await menu(t, 'reports');
+    await t.tap(find.text('Makan & Minum'));
+    await t.pumpAndSettle();
+    expect(find.text('100% dari total pengeluaran'), findsOneWidget);
+    expect(find.text('Kopi Kecil'), findsOneWidget);
+  });
+
   for (final width in [360.0, 390.0, 430.0]) {
-    testWidgets('empat tab tanpa overflow pada lebar $width', (t) async {
+    testWidgets('layar dropdown tanpa overflow pada lebar $width', (t) async {
       await open(
         t,
         MemoryLedgerRepository(),
         FakeReceipts(),
         size: Size(width, 844),
       );
-      for (final tab in ['Riwayat', 'Scan Nota', 'Rekap', 'Beranda']) {
-        await t.tap(find.text(tab).last);
-        await t.pumpAndSettle();
+      for (final item in [
+        'history',
+        'scan',
+        'reports',
+        'wallets',
+        'budget',
+        'home',
+      ]) {
+        await menu(t, item);
         expect(t.takeException(), isNull);
       }
     });

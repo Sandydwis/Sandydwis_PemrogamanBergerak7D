@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:moneybook_personal/app.dart';
 import 'package:moneybook_personal/data/ledger_repository.dart';
@@ -26,8 +27,10 @@ class ScreenshotReceipts implements ReceiptService {
 void main() {
   setUpAll(() async {
     await initializeDateFormatting('id_ID');
+    FlutterSecureStorage.setMockInitialValues({});
     final loader = FontLoader('MoneySans')
-      ..addFont(rootBundle.load('assets/fonts/DejaVuSans.ttf'));
+      ..addFont(rootBundle.load('assets/fonts/DejaVuSans.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
     await loader.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
@@ -40,38 +43,49 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final repo = MemoryLedgerRepository();
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, 9);
     for (final e in [
       LedgerEntry(
-        id: 'demo-1',
+        id: 'cash',
         kind: EntryKind.income,
-        amount: 2500000,
+        amount: 338000,
         category: 'Gaji',
-        date: now,
-        note: 'Data contoh untuk pratinjau',
+        date: today.subtract(const Duration(days: 1)),
+        wallet: LedgerWallet.cash,
       ),
       LedgerEntry(
-        id: 'demo-2',
+        id: 'bank',
+        kind: EntryKind.income,
+        amount: 1900000,
+        category: 'Gaji',
+        date: today.subtract(const Duration(days: 1)),
+        wallet: LedgerWallet.bank,
+      ),
+      LedgerEntry(
+        id: 'ewallet',
+        kind: EntryKind.income,
+        amount: 862000,
+        category: 'Gaji',
+        date: today.subtract(const Duration(days: 1)),
+        wallet: LedgerWallet.ewallet,
+      ),
+      LedgerEntry(
+        id: 'belanja',
         kind: EntryKind.expense,
-        amount: 125000,
+        amount: 612000,
         category: 'Belanja',
-        date: now,
-        merchant: 'Toko Contoh',
+        date: today.subtract(const Duration(days: 1)),
+        merchant: 'Minimarket',
+        wallet: LedgerWallet.ewallet,
       ),
       LedgerEntry(
-        id: 'demo-3',
+        id: 'kopi',
         kind: EntryKind.expense,
-        amount: 32500,
+        amount: 28000,
         category: 'Makan & Minum',
-        date: now,
-        merchant: 'Kedai Contoh',
-      ),
-      LedgerEntry(
-        id: 'demo-4',
-        kind: EntryKind.expense,
-        amount: 20000,
-        category: 'Transportasi',
-        date: now,
-        note: 'Data contoh',
+        date: today,
+        merchant: 'Kopi Kecil',
+        wallet: LedgerWallet.cash,
       ),
     ]) {
       await repo.save(e);
@@ -102,12 +116,38 @@ void main() {
       });
     }
 
+    Future<void> menu(String item) async {
+      await tester.tap(find.byKey(const Key('main-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey('menu-$item')));
+      await tester.pump();
+      if (item == 'profile') {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+      }
+      await tester.pumpAndSettle();
+    }
+
     await capture('01-beranda');
-    await tester.tap(find.text('Riwayat').last);
+    await tester.tap(find.byKey(const Key('main-menu')));
     await tester.pumpAndSettle();
+    await capture('09-dropdown');
+    await tester.tap(find.byKey(const Key('menu-home')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('toggle-balance')));
+    await tester.pumpAndSettle();
+    await capture('10-saldo-tersembunyi');
+    await tester.tap(find.byKey(const Key('toggle-balance')));
+    await tester.pumpAndSettle();
+    await menu('history');
     await capture('02-riwayat');
-    await tester.tap(find.text('Scan Nota').last);
+    await tester.tap(find.text('Kopi Kecil'));
     await tester.pumpAndSettle();
+    await capture('11-detail-transaksi');
+    await menu('wallets');
+    await capture('12-daftar-dompet');
+    await menu('scan');
     await capture('03-scan-nota');
     await tester.tap(find.byKey(const Key('scan-camera')));
     await tester.pumpAndSettle();
@@ -115,11 +155,25 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('save-entry')));
     await tester.tap(find.byKey(const Key('save-entry')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rekap').last);
-    await tester.pumpAndSettle();
+    await menu('reports');
     await capture('05-rekap');
-    await tester.tap(find.text('Beranda').last);
+    await menu('budget');
+    await capture('07-anggaran');
+    await menu('insights');
+    await capture('13-asisten-keuangan');
+    await tester.tap(find.text('Pengeluaran terbesar'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Pengeluaran terbesar'), findsWidgets);
+    await menu('scan');
+    await tester.ensureVisible(find.text('Impor mutasi rekening'));
+    await tester.tap(find.text('Impor mutasi rekening'));
+    await tester.pumpAndSettle();
+    await capture('14-impor-mutasi');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await menu('profile');
+    await capture('08-profil');
+    await menu('home');
     await tester.tap(find.byKey(const Key('add-income')));
     await tester.pumpAndSettle();
     await capture('06-form-manual');

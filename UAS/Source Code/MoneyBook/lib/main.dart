@@ -1,83 +1,166 @@
+import 'l10n/language.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
+import 'data/auth_service.dart';
 import 'data/ledger_repository.dart';
 import 'data/receipt_service.dart';
+import 'presentation/auth_gate.dart';
+import 'presentation/palette.dart';
+import 'presentation/motion.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await initializeDateFormatting('id_ID');
-  runApp(const _Bootstrap());
+  await Language.initialize();
+  runApp(const MoneyBookBootstrap());
 }
 
-class _Bootstrap extends StatefulWidget {
-  const _Bootstrap();
+class MoneyBookBootstrap extends StatefulWidget {
+  const MoneyBookBootstrap({super.key});
+
   @override
-  State<_Bootstrap> createState() => _BootstrapState();
+  State<MoneyBookBootstrap> createState() => _BootstrapState();
 }
 
-class _BootstrapState extends State<_Bootstrap> {
-  LedgerRepository? _repository;
+class _BootstrapState extends State<MoneyBookBootstrap> {
+  final _auth = AuthService();
+  final _receiptServices = <LedgerRepository, ReceiptService>{};
+  final _repositories = <int?, LedgerRepository>{};
+  LedgerRepository? _active;
+  String? _loginMessage;
+  bool _busy = true;
   bool _failed = false;
+  bool _openingStorage = false;
+
   @override
   void initState() {
     super.initState();
-    _open();
+    Language.current.addListener(_languageChanged);
+    _auth.onExpired = () => _login(tr("Sesi berakhir. Silakan masuk kembali."));
+    _initialize();
   }
 
-  Future<void> _open() async {
-    setState(() => _failed = false);
+  Future<void> _initialize() async {
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
     try {
-      final LedgerRepository repo = kIsWeb
+      await _auth.initialize();
+      if (_auth.accountId != null) await _open(_auth.accountId);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _open(int? accountId) async {
+    if (!mounted) return;
+    _openingStorage = true;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final repo = _repositories[accountId] ??= kIsWeb
           ? MemoryLedgerRepository()
-          : await SqliteLedgerRepository.open();
+          : await SqliteLedgerRepository.open(
+              accountId: accountId,
+              accountNamespace: AuthService.serverScope,
+            );
       if (mounted) {
-        setState(() => _repository = repo);
+        setState(() {
+          _active = repo;
+          _loginMessage = null;
+        });
       } else {
         await repo.close();
       }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _login(String? message) {
+    if (!mounted) return;
+    setState(() {
+      _active = null;
+      _loginMessage = message;
+    });
+  }
+
+  void _languageChanged() => setState(() {});
+
   @override
   void dispose() {
-    _repository?.close();
+    Language.current.removeListener(_languageChanged);
+    _auth.onExpired = null;
+    for (final repo in _repositories.values) {
+      repo.close();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final repo = _repository;
-    if (repo != null) {
-      return MoneyBookApp(
-        repository: repo,
-        receipts: NativeReceiptService(),
-        preview: kIsWeb,
-      );
-    }
+    final repo = _active;
     return MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: _failed
-              ? Column(
+      title: 'MoneyBook',
+      locale: Language.locale,
+      supportedLocales: Language.supported,
+      localizationsDelegates: Language.delegates,
+      debugShowCheckedModeBanner: false,
+      theme: moneyBookTheme(),
+      home: Builder(builder: (context) => AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero : const Duration(milliseconds: 200),
+        switchInCurve: Curves.easeOutCubic,
+        transitionBuilder: (child, animation) => moneyPageTransition(child, animation),
+        child: _failed
+          ? Scaffold(
+              body: Center(
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Penyimpanan belum dapat dibuka. Data tidak dihapus.',
-                    ),
+                    Text(tr("Penyimpanan belum dapat dibuka.")),
                     FilledButton(
-                      onPressed: _open,
-                      child: const Text('Coba lagi'),
+                      onPressed: _openingStorage ? () => _open(_auth.accountId) : _initialize,
+                      child: Text(tr("Coba lagi")),
                     ),
                   ],
-                )
-              : const CircularProgressIndicator(),
-        ),
-      ),
+                ),
+              ),
+            )
+          : _busy
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : repo != null
+          ? LedgerHome(
+              key: ObjectKey(repo),
+              repository: repo,
+              receipts: _receiptServices.putIfAbsent(
+                repo,
+                () => NativeReceiptService(
+                  owner: _auth.accountId == null
+                      ? null
+                      : '${AuthService.serverScope}_${_auth.accountId}',
+                ),
+              ),
+              auth: _auth,
+              preview: kIsWeb,
+              onReturnToLogin: _login,
+            )
+          : AuthGate(
+              auth: _auth,
+              onAuthenticated: () => _open(_auth.accountId),
+              onGuest: () => _open(null),
+              message: _loginMessage,
+            ),
+      )),
     );
   }
 }

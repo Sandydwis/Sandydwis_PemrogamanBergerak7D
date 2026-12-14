@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<module type="JAVA_MODULE" version="4">
+  <component name="NewModuleRootManager" inherit-compiler-output="true">
+    <exclude-output />
+    <content url="file://$MODULE_DIR$">
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook/.dart_tool" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook/.pub" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook/build" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook_Backups/moneybook-backup-20261123-203221-5b8f6a/.dart_tool" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook_Backups/moneybook-backup-20261123-203221-5b8f6a/.pub" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/MoneyBook_Backups/moneybook-backup-20261123-203221-5b8f6a/build" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/project/MoneybookFlutter/.dart_tool" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/project/MoneybookFlutter/.pub" />
+      <excludeFolder url="file://$MODULE_DIR$/UAS/Source Code/project/MoneybookFlutter/build" />
+    </content>
+    <orderEntry type="inheritedJdk" />
+    <orderEntry type="sourceFolder" forTests="false" />
+  </component>
+</module>

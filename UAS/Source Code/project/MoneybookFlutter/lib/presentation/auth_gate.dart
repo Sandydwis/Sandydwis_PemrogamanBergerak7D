@@ -1,0 +1,49 @@
+import 'package:flutter/material.dart';
+
+import '../data/auth_service.dart';
+import 'login_page.dart';
+import 'register_page.dart';
+
+class AuthGate extends StatefulWidget {
+  const AuthGate({
+    super.key,
+    required this.auth,
+    this.onAuthenticated,
+    this.onGuest,
+    this.message,
+  });
+  final AuthService auth;
+  final VoidCallback? onAuthenticated, onGuest;
+  final String? message;
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _showRegister = false;
+
+  void _finish() {
+    final callback = widget.onAuthenticated;
+    if (callback != null) {
+      callback();
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _showRegister
+      ? RegisterPage(
+          auth: widget.auth,
+          onAuthenticated: _finish,
+          onLoginTap: () => setState(() => _showRegister = false),
+        )
+      : LoginPage(
+          auth: widget.auth,
+          onAuthenticated: _finish,
+          onGuest: widget.onGuest,
+          message: widget.message,
+          onRegisterTap: () => setState(() => _showRegister = true),
+        );
+}
