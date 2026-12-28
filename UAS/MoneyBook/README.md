@@ -488,3 +488,32 @@ Gunakan file .env.example sebagai template konfigurasi.
 
 MoneyBook Personal dikembangkan sebagai proyek mata kuliah Pemrograman Bergerak untuk membantu pengguna melakukan pencatatan dan pengelolaan keuangan pribadi secara praktis, terstruktur, dan mudah digunakan.
 wa
+## Tampilan Aplikasi MoneyBook Personal
+
+| Beranda | Riwayat Transaksi |
+| :---: | :---: |
+| <img src="docs/screenshots/01-beranda.png" width="270"> | <img src="docs/screenshots/02-riwayat.png" width="270"> |
+
+| Scan Nota | Konfirmasi Hasil Scan |
+| :---: | :---: |
+| <img src="docs/screenshots/03-scan-nota.png" width="270"> | <img src="docs/screenshots/04-konfirmasi-nota.png" width="270"> |
+
+| Rekap Keuangan | Tambah Transaksi Manual |
+| :---: | :---: |
+| <img src="docs/screenshots/05-rekap.png" width="270"> | <img src="docs/screenshots/06-form-manual.png" width="270"> |
+
+| Anggaran Bulanan | Profil Pengguna |
+| :---: | :---: |
+| <img src="docs/screenshots/07-anggaran.png" width="270"> | <img src="docs/screenshots/08-profil.png" width="270"> |
+
+| Pilihan Menu | Sembunyikan Saldo |
+| :---: | :---: |
+| <img src="docs/screenshots/09-dropdown.png" width="270"> | <img src="docs/screenshots/10-saldo-tersembunyi.png" width="270"> |
+
+| Detail Transaksi | Daftar Dompet |
+| :---: | :---: |
+| <img src="docs/screenshots/11-detail-transaksi.png" width="270"> | <img src="docs/screenshots/12-daftar-dompet.png" width="270"> |
+
+| Asisten Keuangan | Impor Mutasi |
+| :---: | :---: |
+| <img src="docs/screenshots/13-asisten-keuangan.png" width="270"> | <img src="docs/screenshots/14-impor-mutasi.png" width="270"> |
