@@ -1,0 +1,10 @@
+{
+  "Reset your password": "Tetapkan semula kata laluan",
+  "Hello!": "Helo!",
+  "You are receiving this email because we received a password reset request for your account.": "Anda menerima e-mel ini kerana terdapat permintaan untuk menetapkan semula kata laluan akaun anda.",
+  "Reset Password": "Tetapkan semula kata laluan",
+  "This password reset link will expire in :count minutes.": "Pautan ini tamat tempoh dalam :count minit.",
+  "If you did not request a password reset, no further action is required.": "Jika anda tidak meminta tetapan semula kata laluan, abaikan e-mel ini.",
+  "Regards,": "Salam,",
+  "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "Jika butang \":actionText\" tidak dapat dibuka, salin pautan berikut ke pelayar:"
+}
